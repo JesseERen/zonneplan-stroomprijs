@@ -74,9 +74,9 @@ const localTime = s => new Date(s).toLocaleTimeString("nl-NL",{hour:"2-digit",mi
 const isToday = d => { const a=new Date(d),b=new Date(); return a.toDateString()===b.toDateString(); };
 function getAmount(p) {
   const x = mode==="incl" ? p.price_tax_included : p.price_tax_excluded;
-  if (typeof x==="number") return x;
-  if (x && typeof x.amount==="number") return x.amount;
-  return null;
+  // Zonneplan returns amounts in units of 0.0000001 euro per kWh.
+  const raw = typeof x === "number" ? x : (x && x.amount != null ? Number(x.amount) : NaN);
+  return Number.isFinite(raw) ? raw / 10000000 : null;
 }
 function setStatus(s){document.getElementById("status").textContent=s;}
 async function load() {
