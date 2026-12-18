@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101a2b">
+  <meta name="description" content="Actuele Zonneplan stroomprijzen per kwartier.">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon-192.png">
+  <title>Stroomprijs · Zonneplan</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1220;--panel:#131e30;--panel2:#1a2940;--text:#f4f7fb;--muted:#9aabc2;--line:#263750;--accent:#65d6a5;--blue:#6fa9ff;--red:#ff8c8c}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1d3556 0%,var(--bg) 60%);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+    main{max-width:760px;margin:auto;padding:22px 16px calc(34px + env(safe-area-inset-bottom))}
+    header{display:flex;align-items:center;justify-content:space-between;margin:5px 0 22px}
+    .brand{font-weight:750;letter-spacing:.2px;font-size:18px}.brand span{color:var(--accent)}
+    .status{font-size:12px;color:var(--muted);display:flex;gap:7px;align-items:center}.dot{width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block}
+    h1{font-size:27px;margin:0 0 5px;letter-spacing:-.7px}.sub{color:var(--muted);margin:0 0 20px;font-size:13px}
+    .hero{background:linear-gradient(135deg,#1b314d,#142238);border:1px solid #2a405d;border-radius:22px;padding:20px;margin-bottom:14px;box-shadow:0 14px 40px #0003}
+    .eyebrow{font-size:12px;color:#b8c8dc;text-transform:uppercase;letter-spacing:1px}.price{font-size:42px;font-weight:780;letter-spacing:-1.6px;margin:7px 0 2px;font-variant-numeric:tabular-nums}.unit{font-size:14px;color:#bdcbe0;font-weight:500;letter-spacing:0}
+    .time{font-size:13px;color:#b8c8dc}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
+    .stat{background:#ffffff0b;border:1px solid #ffffff12;border-radius:13px;padding:11px}.stat small{display:block;color:#aebfd4;font-size:11px;margin-bottom:5px}.stat strong{font-size:15px;font-variant-numeric:tabular-nums}
+    .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:13px}
+    .panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:13px}.panel h2{font-size:16px;margin:0}
+    select,button{background:var(--panel2);color:var(--text);border:1px solid #344964;border-radius:10px;padding:9px 11px;font:inherit;font-size:13px}
+    .chart-wrap{height:240px;position:relative}canvas{width:100%;height:100%;display:block}
+    .legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:11px;margin-top:8px}.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+    .hours{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.hour{background:#19263a;border:1px solid #293d57;border-radius:11px;padding:9px 8px;min-width:0}.hour time{display:block;color:var(--muted);font-size:11px}.hour b{display:block;margin-top:4px;font-size:13px;font-variant-numeric:tabular-nums}
+    .hour.low{border-color:#3e9877;background:#153329}.hour.high{border-color:#a75c5c;background:#382326}
+    .note{font-size:11px;color:var(--muted);line-height:1.55;margin:15px 2px 0}.error{color:#ffb1b1;font-size:13px;margin:10px 0 0}.hidden{display:none}
+    .refresh{border:0;background:transparent;color:var(--blue);padding:4px 0;font-size:12px}
+    @media(max-width:390px){.price{font-size:36px}.hours{grid-template-columns:repeat(3,1fr)}.stats{gap:7px}.stat{padding:9px}.stat strong{font-size:13px}}
+  </style>
+</head>
+<body>
+<main>
+  <header><div class="brand">⚡ <span>stroom</span>prijs</div><div class="status"><i class="dot"></i><span id="status">Verbinden…</span></div></header>
+  <h1>Stroomprijs</h1>
+  <p class="sub">Zonneplan · actuele kwartierprijzen</p>
+  <section class="hero">
+    <div class="eyebrow">Prijs op dit moment</div>
+    <div class="price" id="current">— <span class="unit">€/kWh</span></div>
+    <div class="time" id="currentTime">Prijs wordt opgehaald…</div>
+    <div class="stats">
+      <div class="stat"><small>Goedkoopste kwartier</small><strong id="lowest">—</strong></div>
+      <div class="stat"><small>Gemiddelde vandaag</small><strong id="average">—</strong></div>
+      <div class="stat"><small>Duurste kwartier</small><strong id="highest">—</strong></div>
+    </div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>Prijsverloop vandaag</h2>
+      <select id="priceMode" aria-label="Prijsweergave">
+        <option value="incl">Inclusief belastingen</option>
+        <option value="excl">Exclusief belastingen</option>
+      </select>
+    </div>
+    <div class="chart-wrap"><canvas id="chart" aria-label="Grafiek stroomprijzen"></canvas></div>
+    <div class="legend"><span><i style="background:#65d6a5"></i>Prijs per kwartier</span><span><i style="background:#6fa9ff"></i>Huidig kwartier</span></div>
+    <div id="error" class="error hidden"></div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>Komende kwartieren</h2><button class="refresh" id="refresh">↻ Vernieuwen</button></div>
+    <div class="hours" id="hours"><div class="hour">Prijzen laden…</div></div>
+  </section>
+  <p class="note">Bron: Zonneplan prijsfeed. De app ververst automatisch elke 5 minuten. “Inclusief belastingen” toont de Zonneplan-consumentenprijs inclusief belastingen; “exclusief belastingen” is niet hetzelfde als de kale EPEX-marktprijs. De publieke Zonneplan-app-API is niet officieel ondersteund voor externe apps en kan wijzigen. Werkt alleen met internet voor actuele prijzen.</p>
+</main>
+<script>
+const API = "https://app-api.zonneplan.nl/api/consumer-prices/charts/electricity-quarter-hourly";
+let prices = [];
+let mode = "incl";
+const fmt = n => new Intl.NumberFormat("nl-NL",{minimumFractionDigits:4,maximumFractionDigits:4}).format(n);
+const euro = n => "€" + fmt(n);
+const localTime = s => new Date(s).toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"});
+const isToday = d => { const a=new Date(d),b=new Date(); return a.toDateString()===b.toDateString(); };
+function getAmount(p) {
+  const x = mode==="incl" ? p.price_tax_included : p.price_tax_excluded;
+  if (typeof x==="number") return x;
+  if (x && typeof x.amount==="number") return x.amount;
+  return null;
+}
+function setStatus(s){document.getElementById("status").textContent=s;}
+async function load() {
+  setStatus("Bijwerken…");
+  document.getElementById("error").classList.add("hidden");
+  try {
+    const r=await fetch(API,{cache:"no-store"});
+    if(!r.ok) throw new Error("De prijsfeed antwoordde met status "+r.status);
+    const j=await r.json();
+    const arr=j?.data?.chart?.series?.prices;
+    if(!Array.isArray(arr)||!arr.length) throw new Error("Geen prijsgegevens ontvangen.");
+    prices=arr.map(p=>({start:p.start_date,end:p.end_date,raw:p})).filter(p=>getAmount(p)!==null).sort((a,b)=>new Date(a.start)-new Date(b.start));
+    if(!prices.length) throw new Error("De prijsfeed bevat geen herkenbare prijzen.");
+    render(); setStatus("Bijgewerkt "+new Date().toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"}));
+  } catch(e) {
+    setStatus("Niet verbonden");
+    const el=document.getElementById("error"); el.textContent="Kon de Zonneplan-prijzen niet ophalen. Controleer je internetverbinding en probeer opnieuw. ("+e.message+")";el.classList.remove("hidden");
+    if(!prices.length) document.getElementById("currentTime").textContent="Geen actuele prijs beschikbaar";
+  }
+}
+function render(){
+  const data=prices.map(p=>({...p,value:getAmount(p)}));
+  const now=Date.now();
+  let current=data.find(p=>now>=new Date(p.start).getTime()&&now<new Date(p.end).getTime());
+  if(!current) current=data.filter(p=>new Date(p.start)<=now).slice(-1)[0]||data[0];
+  const today=data.filter(p=>isToday(p.start));
+  const pool=today.length?today:data;
+  const min=pool.reduce((a,b)=>a.value<b.value?a:b),max=pool.reduce((a,b)=>a.value>b.value?a:b);
+  document.getElementById("current").innerHTML=euro(current.value)+' <span class="unit">€/kWh</span>';
+  document.getElementById("currentTime").textContent=localTime(current.start)+" – "+localTime(current.end)+" · "+(mode==="incl"?"incl. belastingen":"excl. belastingen");
+  document.getElementById("lowest").textContent=euro(min.value)+" · "+localTime(min.start);
+  document.getElementById("highest").textContent=euro(max.value)+" · "+localTime(max.start);
+  document.getElementById("average").textContent=euro(pool.reduce((s,p)=>s+p.value,0)/pool.length);
+  drawChart(data,current);
+  const next=data.filter(p=>new Date(p.end).getTime()>now).slice(0,12);
+  document.getElementById("hours").innerHTML=next.map(p=>{
+    const cls=p===min?"low":p===max?"high":"";
+    return `<div class="hour ${cls}"><time>${localTime(p.start)}</time><b>${euro(p.value)}</b></div>`;
+  }).join("")||'<div class="hour">Geen toekomstige kwartieren gevonden.</div>';
+}
+function drawChart(data,current){
+  const c=document.getElementById("chart"),rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
+  c.width=Math.max(1,rect.width*dpr);c.height=Math.max(1,rect.height*dpr);
+  const ctx=c.getContext("2d");ctx.scale(dpr,dpr);
+  const w=rect.width,h=rect.height,pad={l:48,r:10,t:14,b:28};
+  const today=data.filter(p=>isToday(p.start));const pts=today.length?today:data;
+  const vals=pts.map(p=>p.value);let lo=Math.min(0,...vals),hi=Math.max(...vals);if(hi-lo<.03){hi+=.03;lo-=.03}
+  const x=i=>pad.l+(w-pad.l-pad.r)*(i/Math.max(1,pts.length-1));
+  const y=v=>pad.t+(h-pad.t-pad.b)*(1-(v-lo)/(hi-lo));
+  ctx.font="10px system-ui";ctx.fillStyle="#91a4bc";ctx.strokeStyle="#2a3c54";ctx.lineWidth=1;
+  for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,yy=y(v);ctx.beginPath();ctx.moveTo(pad.l,yy);ctx.lineTo(w-pad.r,yy);ctx.stroke();ctx.fillText((v*100).toFixed(0)+" ct",2,yy+3)}
+  const grad=ctx.createLinearGradient(0,pad.t,0,h-pad.b);grad.addColorStop(0,"#65d6a533");grad.addColorStop(1,"#65d6a500");
+  ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(x(i),y(p.value)):ctx.moveTo(x(i),y(p.value)));ctx.lineTo(x(pts.length-1),h-pad.b);ctx.lineTo(x(0),h-pad.b);ctx.closePath();ctx.fillStyle=grad;ctx.fill();
+  ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(x(i),y(p.value)):ctx.moveTo(x(i),y(p.value)));ctx.strokeStyle="#65d6a5";ctx.lineWidth=2;ctx.stroke();
+  const idx=pts.findIndex(p=>p.start===current.start);if(idx>=0){ctx.beginPath();ctx.arc(x(idx),y(current.value),5,0,Math.PI*2);ctx.fillStyle="#6fa9ff";ctx.fill();ctx.strokeStyle="#dceaff";ctx.lineWidth=2;ctx.stroke()}
+  const labels=[0,Math.floor((pts.length-1)/3),Math.floor(2*(pts.length-1)/3),pts.length-1];ctx.fillStyle="#91a4bc";ctx.textAlign="center";
+  labels.forEach(i=>{if(pts[i])ctx.fillText(localTime(pts[i].start),x(i),h-7)});
+}
+document.getElementById("priceMode").addEventListener("change",e=>{mode=e.target.value;if(prices.length)render()});
+document.getElementById("refresh").addEventListener("click",load);
+window.addEventListener("resize",()=>{if(prices.length)render()});
+load();setInterval(load,5*60*1000);
+if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+</script>
+</body>
+</html>
